@@ -1101,10 +1101,18 @@ async function exportPDF() {
 
     try {
         const { lat, lng } = currentCenter;
-        const zoom = 12;
 
         const { destruct: Rpdf, direct: Rdpdf } = getRanges();
         const edgeM = Math.round(Rpdf * 1.175); // ~17.5% запасу
+
+        // Динамічний zoom: тримаємо приблизно однакову роздільність (к-сть пікселів)
+        // вирізаного фрагмента карти незалежно від дальності зброї, щоб картинка
+        // не розмивалась при малих радіусах (напр. ВКГ 1500 м) і не вантажила
+        // зайві тайли при великих (напр. РБС-70 8000 м).
+        const TARGET_PX = 1800; // бажана ширина/висота фрагмента карти, px
+        const metersPerPxTarget = (edgeM * 2) / TARGET_PX;
+        const zoomRaw = Math.log2(156543.03392 * Math.cos(lat * Math.PI / 180) / metersPerPxTarget);
+        const zoom = Math.max(6, Math.min(17, Math.round(zoomRaw))); // 17 — макс. для OpenTopoMap
         const dLat = edgeM / 110540;
         const dLng = edgeM / (111320 * Math.cos(lat * Math.PI / 180));
         const MN = lat + dLat, MS = lat - dLat, MW = lng - dLng, ME = lng + dLng;
